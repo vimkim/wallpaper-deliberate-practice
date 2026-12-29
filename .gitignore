@@ -1,2 +1,6 @@
 # Legacy machine-specific display configuration (no longer written).
 /monitors.json
+
+assets/readme/source/*.finalize*.json
+assets/readme/source/*.delivery.json
+.archify/

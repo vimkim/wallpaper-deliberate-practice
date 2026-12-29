@@ -1,0 +1,165 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How wallpaper-deliberate-practice works",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "how-it-works.html",
+    "repository": {
+      "url": "https://github.com/vimkim/wallpaper-deliberate-practice.git",
+      "provider": "github",
+      "revision": "13c8d3cc232610b8ab69f2e103d0a01d3a04be36"
+    },
+    "legend": {
+      "entries": {
+        "external": { "label": "Source assets" },
+        "frontend": { "label": "CLI entry" },
+        "backend": { "label": "Render & apply" },
+        "security": { "label": "Guard & verify" },
+        "database": { "label": "Persistent cache" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "source", "label": "Source & CLI Entry" },
+    { "id": "pipeline", "label": "Render & Apply Pipeline" },
+    { "id": "safety", "label": "Guards, Cache & Verification", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "input", "label": "1. Source & Entry", "fromCol": 0, "toCol": 1 },
+    { "id": "prepare", "label": "2. Discover & Render", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "apply", "label": "3. Cache & Verify", "fromCol": 4, "toCol": 4, "variant": "dashed" }
+  ],
+  "mainPath": [
+    "html_source",
+    "just_entry",
+    "discover",
+    "render",
+    "hash_cache",
+    "apply_desktop",
+    "verify"
+  ],
+  "nodes": [
+    {
+      "id": "html_source",
+      "lane": "source",
+      "col": 0,
+      "type": "external",
+      "label": "wallpaper.html",
+      "sublabel": "Inter woff2 + ?theme=",
+      "sources": [
+        { "path": "wallpaper.html", "line": 14, "end_line": 32 },
+        { "path": "fonts/Inter-latin.woff2" }
+      ]
+    },
+    {
+      "id": "just_entry",
+      "lane": "source",
+      "col": 1,
+      "type": "frontend",
+      "label": "just install",
+      "sublabel": "dark / light / monitors",
+      "sources": [
+        { "path": "justfile", "line": 8, "end_line": 35 }
+      ]
+    },
+    {
+      "id": "discover",
+      "lane": "pipeline",
+      "col": 2,
+      "type": "backend",
+      "label": "Monitor Discovery",
+      "sublabel": "COM + EnumDisplayMonitors",
+      "sources": [
+        { "path": "set-wallpaper.ps1", "line": 103, "end_line": 177 }
+      ]
+    },
+    {
+      "id": "render",
+      "lane": "pipeline",
+      "col": 3,
+      "type": "backend",
+      "label": "Headless Render",
+      "sublabel": "Edge/Chrome exact WxH",
+      "sources": [
+        { "path": "render-wallpaper.ps1", "line": 38, "end_line": 76 }
+      ]
+    },
+    {
+      "id": "apply_desktop",
+      "lane": "pipeline",
+      "col": 4,
+      "type": "backend",
+      "label": "Set Desktop & Lock",
+      "sublabel": "DWPOS_FIT + WinRT API",
+      "sources": [
+        { "path": "set-wallpaper.ps1", "line": 262, "end_line": 266 },
+        { "path": "set-lock-screen.ps1", "line": 47, "end_line": 68 }
+      ]
+    },
+    {
+      "id": "stale_guard",
+      "lane": "safety",
+      "col": 2,
+      "type": "security",
+      "label": "Stale / Blank Guard",
+      "sublabel": "skip E_FAIL & blank IDs",
+      "sources": [
+        { "path": "set-wallpaper.ps1", "line": 131, "end_line": 175 },
+        { "path": "tests/test-monitor-discovery.ps1", "line": 50, "end_line": 99 }
+      ]
+    },
+    {
+      "id": "hash_cache",
+      "lane": "safety",
+      "col": 3,
+      "type": "database",
+      "label": "SHA-256 Cache",
+      "sublabel": "AppData\\Local copies",
+      "sources": [
+        { "path": "set-wallpaper.ps1", "line": 247, "end_line": 260 },
+        { "path": "set-lock-screen.ps1", "line": 30, "end_line": 45 }
+      ]
+    },
+    {
+      "id": "verify",
+      "lane": "safety",
+      "col": 4,
+      "type": "security",
+      "label": "Read-Back Check",
+      "sublabel": "confirm path + Fit",
+      "sources": [
+        { "path": "set-wallpaper.ps1", "line": 268, "end_line": 281 },
+        { "path": "set-lock-screen.ps1", "line": 69, "end_line": 72 }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "src-to-just", "from": "html_source", "to": "just_entry", "label": "design source", "variant": "default" },
+    { "id": "just-to-disc", "from": "just_entry", "to": "discover", "label": "theme + dir", "variant": "emphasis" },
+    { "id": "disc-to-guard", "from": "discover", "to": "stale_guard", "label": "blank / E_FAIL", "variant": "security", "role": "branch" },
+    { "id": "disc-to-render", "from": "discover", "to": "render", "label": "missing / bad WxH", "variant": "emphasis" },
+    { "id": "render-to-cache", "from": "render", "to": "hash_cache", "label": "validated PNG", "variant": "emphasis" },
+    { "id": "cache-to-apply", "from": "hash_cache", "to": "apply_desktop", "label": "persistent path", "variant": "emphasis" },
+    { "id": "apply-to-verify", "from": "apply_desktop", "to": "verify", "label": "read back state", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Portrait & Landscape",
+      "items": [
+        "wallpaper.html switches from 4 columns to a 2x2 grid in portrait mode",
+        "Each PNG is checked against target pixels before replacing existing files"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Safe Multi-Monitor Guard",
+      "items": [
+        "Blank device IDs are skipped so SetWallpaper never hits all monitors",
+        "All images are prepared and hashed before any desktop assignment changes"
+      ]
+    }
+  ]
+}

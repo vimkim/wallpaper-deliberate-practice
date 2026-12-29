@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" width="1200" height="240" role="img" aria-labelledby="hero-dark-title hero-dark-desc">
+  <title id="hero-dark-title">wallpaper-deliberate-practice</title>
+  <desc id="hero-dark-desc">Windows PowerShell utility that renders deliberate practice wallpapers at each monitor's native resolution and applies them to the desktop and lock screen.</desc>
+
+  <rect x="1" y="1" width="1198" height="238" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <rect x="44" y="42" width="4" height="156" rx="2" fill="#2dd4bf"/>
+
+  <text x="68" y="66" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="600" letter-spacing="1.1" fill="#8b949e">WINDOWS WALLPAPER UTILITY</text>
+  <text x="68" y="118" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="42" font-weight="700" fill="#f0f6fc">deliberate-practice</text>
+  <text x="68" y="154" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="20" font-weight="400" fill="#c9d1d9">Native-resolution wallpapers for every connected monitor</text>
+  <text x="68" y="190" xml:space="preserve" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="500" fill="#8b949e">just install  |  just light  |  just monitors</text>
+
+  <rect x="676" y="32" width="480" height="176" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <line x1="676" y1="74" x2="1156" y2="74" stroke="#30363d" stroke-width="1"/>
+  <text x="698" y="59" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="500" fill="#8b949e">$ just install</text>
+  <circle cx="1134" cy="53" r="5" fill="#2dd4bf"/>
+
+  <text x="698" y="108" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="600" fill="#f0f6fc">2560x1440  landscape</text>
+  <rect x="1002" y="86" width="136" height="30" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <text x="1070" y="107" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="18" font-weight="600" fill="#2dd4bf">4 columns</text>
+
+  <text x="698" y="146" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="500" fill="#c9d1d9">1440x2560  portrait</text>
+  <rect x="1002" y="124" width="136" height="30" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <text x="1070" y="145" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="18" font-weight="500" fill="#8b949e">2x2 grid</text>
+
+  <text x="698" y="184" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="500" fill="#c9d1d9">DWPOS_FIT  lock</text>
+  <rect x="1002" y="162" width="136" height="30" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <text x="1070" y="183" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="18" font-weight="500" fill="#8b949e">SHA-256</text>
+</svg>
