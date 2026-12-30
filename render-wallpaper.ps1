@@ -26,6 +26,7 @@ if (-not $BrowserPath -or -not (Test-Path -LiteralPath $BrowserPath -PathType Le
     throw 'Install Microsoft Edge or Google Chrome, or specify its executable with -BrowserPath.'
 }
 $BrowserPath = (Resolve-Path -LiteralPath $BrowserPath).Path
+if (-not $OutputDirectory) { $OutputDirectory = $PSScriptRoot }
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 

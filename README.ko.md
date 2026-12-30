@@ -61,12 +61,15 @@ just light          # Apply light to the desktop and lock screen
 just wallpaper      # Apply only the desktop wallpaper
 just lock-screen    # Apply only the lock-screen image
 just monitors       # List monitor resolutions and current wallpaper files
+just autostart      # Re-apply dark wallpapers automatically at logon (and unlock if allowed)
+just autostart-status
+just disable-autostart
 just                # Show all commands
 ```
 
 `just wallpaper`와 `just install`은 세로 회전과 모니터별 배율 혼합 환경을 포함해 연결된 모든 모니터의 실제 물리 픽셀 해상도를 읽습니다. 각 모니터에 크기가 정확히 맞는 이미지를 배정하며, 없거나 크기가 틀린 이미지는 바탕화면을 바꾸기 전에 먼저 다시 렌더링합니다. 연결이 끊어진 모니터의 기존 설정은 유지하므로, 다시 연결하거나 회전한 뒤에 명령을 한 번 더 실행하면 됩니다.
 
-도킹 해제나 재연결 뒤에 Windows가 남긴 오래된 장치 ID는 `E_FAIL`을 반환하므로 건너뜁니다. Wallpaper API가 활성 모니터의 ID를 비워 두거나 영역 조회를 거부하면, `set-wallpaper.ps1`이 `EnumDisplayMonitors`와 `EnumDisplayDevices`로 전체 장치 ID와 물리 크기를 복구합니다. 같은 모델의 모니터 여러 대도 서로 다른 대상으로 취급합니다. `just monitors`가 출력하는 숫자는 저장된 비연결 항목을 포함한 0 기반 탐색 인덱스이며 복구된 모니터는 뒤에 붙으므로, Windows 디스플레이 설정의 번호와 다를 수 있습니다.
+도킹 해제나 재연결 뒤에 Windows가 남긴 오래된 장치 ID는 `E_FAIL`을 반환하므로 건너뜁니다. Wallpaper API가 활성 모니터에 빈 장치 경로(`""`)를 부여한 경우, `set-wallpaper.ps1`은 `GetMonitorRECT`로 실제 영역을 검증하고 `EnumDisplayMonitors`와 `EnumDisplayDevices`의 물리 디스플레이 ID와 짝짓습니다(같은 영역의 오래된 명시적 COM 항목이 `E_FAIL`을 반환해도 오래된 중복 항목을 건너뛰고 활성 슬롯을 직접 갱신합니다). Wallpaper API에서 아예 빠진 활성 모니터도 전체 장치 ID로 계속 복구합니다. 같은 모델의 모니터 여러 대도 서로 다른 대상으로 취급합니다. Windows 기본 폴백 `TranscodedWallpaper`가 세로 이미지로 남지 않도록 세로 모니터를 먼저 적용하고 가로 모니터를 나중에 적용하며 주 가로 모니터 `(0,0)`를 가장 마지막에 적용합니다. `just monitors`가 출력하는 숫자는 저장된 비연결 항목을 포함한 0 기반 탐색 인덱스이며 복구된 모니터는 뒤에 붙으므로, Windows 디스플레이 설정의 번호와 다를 수 있습니다.
 
 Windows에는 비율을 유지하고 잘라내지 않는 [Fit](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/ne-shobjidl_core-desktop_wallpaper_position)(`DWPOS_FIT`) 방식을 지정합니다. `wallpaper.html`은 가로 모니터에서 4열, 세로 모니터에서 2x2 격자로 배치됩니다.
 
@@ -79,6 +82,16 @@ Windows에는 비율을 유지하고 잘라내지 않는 [Fit](https://learn.mic
 ```
 
 바탕화면 이미지는 `%LOCALAPPDATA%\DeliberatePracticeWallpaper\desktop`에 내용 해시 기반 파일명으로 복사하므로, 저장소를 옮기거나 작업 worktree를 지워도 배경화면이 깨지지 않습니다. 잠금 화면은 주 모니터 해상도 이미지를 쓰며(없으면 `2560x1440` 사용), `%LOCALAPPDATA%\DeliberatePracticeWallpaper`에 사본을 두고 관리자 권한 없이 64비트 Windows PowerShell로 [Windows 잠금 화면 API](https://learn.microsoft.com/en-us/uwp/api/windows.system.userprofile.lockscreen.setimagefileasync)를 호출합니다.
+
+## 로그인 시 자동 재적용
+
+```powershell
+just autostart            # 다크 테마 작업 등록 (라이트는 just autostart light)
+just autostart-status     # 작업 상태, 트리거, 마지막 실행 결과 확인
+just disable-autostart    # 예약 작업 제거
+```
+
+`register-wallpaper-task.ps1`은 스크립트, 폰트, 테마 PNG의 독립 사본을 `%LOCALAPPDATA%\DeliberatePracticeWallpaper\app`에 스테이징하므로 저장소를 옮기거나 worktree를 삭제해도 예약 실행이 깨지지 않습니다. 최소 권한 Windows 예약 작업(`DeliberatePracticeWallpaper`)을 등록해 로그인 후(비관리자 등록이 허용되면 잠금 해제 후에도, 아니면 경고와 함께 로그인 트리거만) `conhost.exe --headless`로 창 없이 실행합니다.
 
 ## 개발 및 라이선스
 

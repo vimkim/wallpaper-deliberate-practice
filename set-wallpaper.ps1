@@ -35,8 +35,8 @@ namespace DeliberatePractice {
 
     public sealed class Monitor {
         public uint Index;
-        public string Id, Current;
-        public int Width, Height;
+        public string Id, DeviceId, Current;
+        public int Left, Top, Width, Height;
         public bool Connected;
     }
 
@@ -90,7 +90,8 @@ namespace DeliberatePractice {
                         if ((device.Flags & 1) == 0 || (device.Flags & 8) != 0 ||
                             String.IsNullOrWhiteSpace(device.Id)) continue;
                         monitors.Add(new Monitor {
-                            Id = device.Id, Connected = true,
+                            Id = device.Id, DeviceId = device.Id, Connected = true,
+                            Left = info.Bounds.Left, Top = info.Bounds.Top,
                             Width = info.Bounds.Right - info.Bounds.Left,
                             Height = info.Bounds.Bottom - info.Bounds.Top
                         });
@@ -125,50 +126,145 @@ namespace DeliberatePractice {
                     active.Width > 0 && active.Height > 0 && !activeById.ContainsKey(active.Id))
                     activeById.Add(active.Id, active);
             }
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             uint count = desktop.GetMonitorDevicePathCount();
+            var comIds = new string[count];
+            var explicitComIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool hasBlankSlot = false;
             for (uint i = 0; i < count; i++) {
-                string id = desktop.GetMonitorDevicePathAt(i);
-                var monitor = new Monitor { Index = i, Id = id };
-                // Never pass a blank ID to SetWallpaper: NULL targets ALL monitors.
-                if (!String.IsNullOrWhiteSpace(id) && seen.Add(id)) {
-                    Monitor active;
-                    if (activeById.TryGetValue(id, out active)) {
-                        monitor.Connected = true;
-                        monitor.Width = active.Width;
-                        monitor.Height = active.Height;
-                        monitor.Current = desktop.GetWallpaper(id);
-                        monitors.Add(monitor);
-                        continue;
+                comIds[i] = desktop.GetMonitorDevicePathAt(i);
+                if (comIds[i] != null && comIds[i].Length == 0) hasBlankSlot = true;
+                else if (!String.IsNullOrWhiteSpace(comIds[i])) explicitComIds.Add(comIds[i]);
+            }
+            bool blankConnected = false;
+            Rect blankRect = new Rect();
+            string blankDeviceId = null;
+            var claimedByBlank = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (hasBlankSlot) {
+                int blankResult = desktop.GetMonitorRECT("", out blankRect);
+                if (blankResult != unchecked((int)0x80004005) && blankResult != unchecked((int)0x80070057)) {
+                    if (blankResult < 0) Marshal.ThrowExceptionForHR(blankResult);
+                    int blankWidth = blankRect.Right - blankRect.Left;
+                    int blankHeight = blankRect.Bottom - blankRect.Top;
+                    blankConnected = blankResult == 0 && blankWidth > 0 && blankHeight > 0;
+                    if (blankConnected) {
+                        foreach (Monitor active in activeMonitors) {
+                            if (!String.IsNullOrWhiteSpace(active.Id) &&
+                                activeById.ContainsKey(active.Id) &&
+                                !explicitComIds.Contains(active.Id) &&
+                                active.Left == blankRect.Left && active.Top == blankRect.Top &&
+                                active.Width == blankWidth && active.Height == blankHeight) {
+                                blankDeviceId = active.Id;
+                                claimedByBlank.Add(active.Id);
+                                break;
+                            }
+                        }
+                        if (blankDeviceId == null) {
+                            var checkedExplicit = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (Monitor active in activeMonitors) {
+                                if (!String.IsNullOrWhiteSpace(active.Id) &&
+                                    activeById.ContainsKey(active.Id) &&
+                                    explicitComIds.Contains(active.Id) &&
+                                    active.Left == blankRect.Left && active.Top == blankRect.Top &&
+                                    active.Width == blankWidth && active.Height == blankHeight &&
+                                    checkedExplicit.Add(active.Id)) {
+                                    Rect explicitRect;
+                                    int explicitResult = desktop.GetMonitorRECT(active.Id, out explicitRect);
+                                    bool staleOrDisconnected =
+                                        explicitResult == unchecked((int)0x80004005) ||
+                                        explicitResult == unchecked((int)0x80070057) ||
+                                        (explicitResult >= 0 && (explicitResult != 0 ||
+                                            explicitRect.Right <= explicitRect.Left ||
+                                            explicitRect.Bottom <= explicitRect.Top));
+                                    if (staleOrDisconnected) {
+                                        blankDeviceId = active.Id;
+                                        claimedByBlank.Add(active.Id);
+                                        break;
+                                    }
+                                    if (explicitResult < 0) Marshal.ThrowExceptionForHR(explicitResult);
+                                }
+                            }
+                        }
                     }
-                    Rect rect;
-                    int result = desktop.GetMonitorRECT(id, out rect);
-                    // Windows also returns E_FAIL for stale device paths after docking
-                    // or reconnecting a display, rather than the documented S_FALSE.
-                    // Do not let those saved entries abort discovery of active screens.
-                    if (result == unchecked((int)0x80004005)) {
-                        monitors.Add(monitor);
-                        continue;
-                    }
-                    if (result < 0) Marshal.ThrowExceptionForHR(result);
-                    monitor.Connected = result == 0 && rect.Right > rect.Left && rect.Bottom > rect.Top;
-                    if (monitor.Connected) {
-                        monitor.Width = rect.Right - rect.Left;
-                        monitor.Height = rect.Bottom - rect.Top;
-                    }
-                    monitor.Current = desktop.GetWallpaper(id);
                 }
+            }
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var matchedActiveIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (uint i = 0; i < count; i++) {
+                string id = comIds[i];
+                var monitor = new Monitor { Index = i, Id = id };
+                // Never query a null or whitespace-only non-empty ID: NULL targets ALL monitors.
+                // An empty string ("") returned by GetMonitorDevicePathAt can represent an
+                // active monitor slot whose device path Windows omitted; verify with GetMonitorRECT.
+                if (id == null || (id.Length > 0 && String.IsNullOrWhiteSpace(id)) || !seen.Add(id)) {
+                    monitors.Add(monitor);
+                    continue;
+                }
+                if (id.Length == 0) {
+                    if (blankConnected) {
+                        monitor.Connected = true;
+                        monitor.Left = blankRect.Left;
+                        monitor.Top = blankRect.Top;
+                        monitor.Width = blankRect.Right - blankRect.Left;
+                        monitor.Height = blankRect.Bottom - blankRect.Top;
+                        if (blankDeviceId != null) {
+                            monitor.DeviceId = blankDeviceId;
+                            matchedActiveIds.Add(blankDeviceId);
+                        }
+                        monitor.Current = desktop.GetWallpaper(id);
+                    }
+                    monitors.Add(monitor);
+                    continue;
+                }
+                if (claimedByBlank.Contains(id)) {
+                    monitors.Add(monitor);
+                    continue;
+                }
+                Monitor active;
+                if (activeById.TryGetValue(id, out active)) {
+                    matchedActiveIds.Add(active.Id);
+                    monitor.DeviceId = active.Id;
+                    monitor.Connected = true;
+                    monitor.Left = active.Left;
+                    monitor.Top = active.Top;
+                    monitor.Width = active.Width;
+                    monitor.Height = active.Height;
+                    monitor.Current = desktop.GetWallpaper(id);
+                    monitors.Add(monitor);
+                    continue;
+                }
+                Rect rect;
+                int result = desktop.GetMonitorRECT(id, out rect);
+                // Windows also returns E_FAIL for stale device paths after docking
+                // or reconnecting a display (and E_INVALIDARG for an inactive empty ID),
+                // rather than the documented S_FALSE. Do not abort discovery.
+                if (result == unchecked((int)0x80004005)) {
+                    monitors.Add(monitor);
+                    continue;
+                }
+                if (result < 0) Marshal.ThrowExceptionForHR(result);
+                int width = rect.Right - rect.Left;
+                int height = rect.Bottom - rect.Top;
+                monitor.Connected = result == 0 && width > 0 && height > 0;
+                if (monitor.Connected) {
+                    monitor.Left = rect.Left;
+                    monitor.Top = rect.Top;
+                    monitor.Width = width;
+                    monitor.Height = height;
+                }
+                monitor.Current = desktop.GetWallpaper(id);
                 monitors.Add(monitor);
             }
-            // The wallpaper API can return a blank ID for an active monitor, and
-            // GetMonitorRECT may reject its real ID. Use the active desktop's
-            // physical rectangle and explicit device ID instead of guessing which
-            // saved/blank entry belongs to it. Keep existing indices intact.
+            // Recover any active physical monitor still omitted by the wallpaper API.
             foreach (Monitor active in activeMonitors) {
-                if (!String.IsNullOrWhiteSpace(active.Id) && activeById.ContainsKey(active.Id) && seen.Add(active.Id)) {
+                if (!String.IsNullOrWhiteSpace(active.Id) &&
+                    activeById.ContainsKey(active.Id) &&
+                    !matchedActiveIds.Contains(active.Id) &&
+                    seen.Add(active.Id)) {
                     Monitor recovered = activeById[active.Id];
+                    matchedActiveIds.Add(recovered.Id);
                     monitors.Add(new Monitor {
-                        Index = (uint)monitors.Count, Id = recovered.Id, Connected = true,
+                        Index = (uint)monitors.Count, Id = recovered.Id, DeviceId = recovered.Id,
+                        Connected = true, Left = recovered.Left, Top = recovered.Top,
                         Width = recovered.Width, Height = recovered.Height,
                         Current = desktop.GetWallpaper(recovered.Id)
                     });
@@ -177,10 +273,21 @@ namespace DeliberatePractice {
             return monitors.ToArray();
         }
 
+        internal static void Set(IDesktopWallpaper desktop, string id, string path) {
+            if (id == null || (id.Length > 0 && String.IsNullOrWhiteSpace(id)))
+                throw new ArgumentException("A specific monitor ID is required.", "id");
+            if (id.Length == 0) {
+                Rect rect;
+                int result = desktop.GetMonitorRECT(id, out rect);
+                if (result != 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top)
+                    throw new ArgumentException("A specific monitor ID is required.", "id");
+            }
+            desktop.SetWallpaper(id, path);
+        }
+
         public static void Set(string id, string path) {
-            if (String.IsNullOrWhiteSpace(id)) throw new ArgumentException("A specific monitor ID is required.", "id");
             var desktop = (IDesktopWallpaper)new DesktopWallpaperClass();
-            try { desktop.SetWallpaper(id, path); }
+            try { Set(desktop, id, path); }
             finally { Marshal.ReleaseComObject(desktop); }
         }
 
@@ -204,14 +311,19 @@ $monitors = @([DeliberatePractice.DesktopWallpaper]::GetMonitors())
 if ($List) {
     foreach ($monitor in $monitors) {
         $size = if ($monitor.Connected) { "$($monitor.Width)x$($monitor.Height)" } else { '? (disconnected)' }
-        $name = if ($monitor.Id) { ($monitor.Id -split '#')[1] } else { '(unknown)' }
+        $displayId = if ($monitor.DeviceId) { $monitor.DeviceId } else { $monitor.Id }
+        $name = if ($displayId) { ($displayId -split '#')[1] } else { '(unknown)' }
+        if (-not $name) { $name = if ($displayId) { $displayId } else { '(unknown)' } }
         Write-Output "$($monitor.Index) $name $size $($monitor.Current)"
     }
     return
 }
 
-$connected = @($monitors | Where-Object { $_.Connected -and -not [string]::IsNullOrWhiteSpace($_.Id) })
+$connected = @($monitors | Where-Object {
+    $_.Connected -and $null -ne $_.Id -and ($_.Id -eq '' -or -not [string]::IsNullOrWhiteSpace($_.Id))
+})
 if ($connected.Count -eq 0) { throw 'No connected monitors were found. No wallpapers were changed.' }
+if (-not $Dir) { $Dir = $PSScriptRoot }
 $Dir = [System.IO.Path]::GetFullPath($Dir)
 $ImageDirectory = [System.IO.Path]::GetFullPath($ImageDirectory)
 Add-Type -AssemblyName System.Drawing
@@ -260,7 +372,18 @@ foreach ($monitor in $connected) {
     $images[$size] = $installedImage
 }
 
-foreach ($monitor in $connected) {
+# Apply active blank-ID slots first so later explicit-ID writes are not overwritten,
+# then portrait explicit-ID displays, then non-primary landscape displays, and finally
+# the primary landscape display (0,0) last so Windows' fallback TranscodedWallpaper
+# remains landscape instead of a portrait image.
+$blankMonitors = @($connected | Where-Object { $_.Id -eq '' })
+$explicitMonitors = @($connected | Where-Object { $_.Id -ne '' })
+$portraitExplicit = @($explicitMonitors | Where-Object { $_.Width -lt $_.Height })
+$landscapeExplicit = @($explicitMonitors | Where-Object { $_.Width -ge $_.Height })
+$nonPrimaryLandscape = @($landscapeExplicit | Where-Object { -not ($_.Left -eq 0 -and $_.Top -eq 0) })
+$primaryLandscape = @($landscapeExplicit | Where-Object { $_.Left -eq 0 -and $_.Top -eq 0 })
+$ordered = @($blankMonitors) + @($portraitExplicit) + @($nonPrimaryLandscape) + @($primaryLandscape)
+foreach ($monitor in $ordered) {
     $size = "$($monitor.Width)x$($monitor.Height)"
     [DeliberatePractice.DesktopWallpaper]::Set($monitor.Id, $images[$size])
 }
@@ -270,7 +393,7 @@ foreach ($monitor in $connected) {
 $currentMonitors = @([DeliberatePractice.DesktopWallpaper]::GetMonitors())
 foreach ($monitor in $connected) {
     $size = "$($monitor.Width)x$($monitor.Height)"
-    $current = $currentMonitors | Where-Object { $_.Id -eq $monitor.Id -and $_.Connected }
+    $current = @($currentMonitors | Where-Object { $_.Connected -and $null -ne $_.Id -and $_.Id -ieq $monitor.Id }) | Select-Object -First 1
     if (-not $current -or $current.Current -ine $images[$size]) {
         throw "Windows did not retain the requested wallpaper for monitor $($monitor.Index)."
     }

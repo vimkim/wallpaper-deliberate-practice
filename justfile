@@ -30,6 +30,18 @@ light: (install "light")
 @monitors:
     & '.\set-wallpaper.ps1' -List
 
+# Register a scheduled task to re-apply wallpapers at logon (and unlock if allowed).
+@autostart theme="dark":
+    & '.\register-wallpaper-task.ps1' -Theme '{{ theme }}'
+
+# Show the status of the wallpaper autostart scheduled task.
+@autostart-status:
+    & '.\register-wallpaper-task.ps1' -Status
+
+# Remove the wallpaper autostart scheduled task.
+@disable-autostart:
+    & '.\register-wallpaper-task.ps1' -Unregister
+
 # Test multi-monitor installation without changing the desktop (requires Edge or Chrome).
 @test:
     & '.\tests\test-wallpaper.ps1'

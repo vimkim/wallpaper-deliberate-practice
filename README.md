@@ -61,12 +61,15 @@ just light          # Apply light to the desktop and lock screen
 just wallpaper      # Apply only the desktop wallpaper
 just lock-screen    # Apply only the lock-screen image
 just monitors       # List monitor resolutions and current wallpaper files
+just autostart      # Re-apply dark wallpapers automatically at logon (and unlock if allowed)
+just autostart-status
+just disable-autostart
 just                # Show all commands
 ```
 
 `just wallpaper` and `just install` detect every connected monitor's physical pixel resolution, including portrait rotation and mixed Windows display scaling. Each monitor receives an exact-size image, and missing or wrongly sized images are regenerated before any desktop wallpaper changes. Disconnected monitors keep their current assignments; rerun after reconnecting or rotating a display.
 
-Stale device IDs saved by Windows after docking or reconnecting return `E_FAIL` and are skipped. If the wallpaper API omits an active monitor's ID or rejects its rectangle, `set-wallpaper.ps1` recovers its full device ID and physical bounds from Windows' active desktop inventory (`EnumDisplayMonitors` and `EnumDisplayDevices`). Identical monitor models stay separate targets. Numbers in `just monitors` are zero-based discovery indexes including saved disconnected entries; recovered monitors are appended, so those numbers may differ from Windows Display Settings.
+Stale device IDs saved by Windows after docking or reconnecting return `E_FAIL` and are skipped. If the wallpaper API assigns an active monitor an empty device path (`""`), `set-wallpaper.ps1` verifies its active rectangle via `GetMonitorRECT`, pairs it with the physical display identity from Windows' active desktop inventory (`EnumDisplayMonitors` and `EnumDisplayDevices`)—even when a stale explicit COM entry for the same bounds returns `E_FAIL`—skips the stale duplicate, and updates the live slot directly. Active monitors omitted from the wallpaper API altogether are still recovered by full device ID. Identical monitor models stay separate targets. Portrait displays are applied before landscape displays, with the primary landscape display `(0,0)` last, so Windows' default fallback `TranscodedWallpaper` stays landscape instead of a portrait image. Numbers in `just monitors` are zero-based discovery indexes including saved disconnected entries; recovered monitors are appended, so those numbers may differ from Windows Display Settings.
 
 Windows uses [Fit](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/ne-shobjidl_core-desktop_wallpaper_position) (`DWPOS_FIT`) to preserve proportions without cropping. `wallpaper.html` uses four columns on landscape monitors and a 2x2 grid on portrait monitors.
 
@@ -79,6 +82,16 @@ PowerShell works directly without `just`:
 ```
 
 Desktop images are copied to content-addressed files in `%LOCALAPPDATA%\DeliberatePracticeWallpaper\desktop`, so moving the repository or removing a task worktree does not break installed wallpapers. The lock screen uses the primary monitor's resolution (falling back to `2560x1440` if missing), keeps a content-addressed copy in `%LOCALAPPDATA%\DeliberatePracticeWallpaper`, and calls the [Windows lock-screen API](https://learn.microsoft.com/en-us/uwp/api/windows.system.userprofile.lockscreen.setimagefileasync) through 64-bit Windows PowerShell with no administrator rights required.
+
+## Automatic re-apply at logon
+
+```powershell
+just autostart            # Register dark theme task (or: just autostart light)
+just autostart-status     # Check task state, triggers, and last result
+just disable-autostart    # Remove the scheduled task
+```
+
+`register-wallpaper-task.ps1` stages a self-contained copy of the scripts, font, and theme PNGs in `%LOCALAPPDATA%\DeliberatePracticeWallpaper\app`, so moving the repository or removing a worktree does not break scheduled runs. It registers a least-privilege Windows Scheduled Task (`DeliberatePracticeWallpaper`) running headlessly via `conhost.exe --headless` after logon (and after session unlock if non-admin registration allows that trigger; otherwise logon only with a warning).
 
 ## Development and license
 
