@@ -3,6 +3,7 @@ param(
     [ValidateSet('dark', 'light')][string]$Theme = 'dark',
     [string]$Dir = $PSScriptRoot,
     [string]$ImageDirectory = (Join-Path $env:LOCALAPPDATA 'DeliberatePracticeWallpaper\desktop'),
+    [ValidateRange(0, 30000)][int]$BlankSettleMilliseconds = 2000,
     [switch]$List
 )
 
@@ -372,22 +373,33 @@ foreach ($monitor in $connected) {
     $images[$size] = $installedImage
 }
 
-# Apply active blank-ID slots first so later explicit-ID writes are not overwritten,
-# then portrait explicit-ID displays, then non-primary landscape displays, and finally
-# the primary landscape display (0,0) last so Windows' fallback TranscodedWallpaper
-# remains landscape instead of a portrait image.
+# Apply active blank-ID slots first, wait for Windows' asynchronous global flush
+# to finish clearing per-monitor caches, then apply portrait explicit-ID displays,
+# non-primary landscape displays, and finally the primary landscape display (0,0)
+# last so Windows' fallback TranscodedWallpaper remains landscape.
 $blankMonitors = @($connected | Where-Object { $_.Id -eq '' })
 $explicitMonitors = @($connected | Where-Object { $_.Id -ne '' })
 $portraitExplicit = @($explicitMonitors | Where-Object { $_.Width -lt $_.Height })
 $landscapeExplicit = @($explicitMonitors | Where-Object { $_.Width -ge $_.Height })
 $nonPrimaryLandscape = @($landscapeExplicit | Where-Object { -not ($_.Left -eq 0 -and $_.Top -eq 0) })
 $primaryLandscape = @($landscapeExplicit | Where-Object { $_.Left -eq 0 -and $_.Top -eq 0 })
-$ordered = @($blankMonitors) + @($portraitExplicit) + @($nonPrimaryLandscape) + @($primaryLandscape)
-foreach ($monitor in $ordered) {
+foreach ($monitor in $blankMonitors) {
+    $size = "$($monitor.Width)x$($monitor.Height)"
+    [DeliberatePractice.DesktopWallpaper]::Set($monitor.Id, $images[$size])
+}
+if ($blankMonitors.Count -gt 0 -and $explicitMonitors.Count -gt 0 -and $BlankSettleMilliseconds -gt 0) {
+    # Windows processes SetWallpaper("", path) asynchronously as a global update
+    # that clears per-monitor caches. Let it settle before applying explicit IDs.
+    Start-Sleep -Milliseconds $BlankSettleMilliseconds
+}
+foreach ($monitor in (@($portraitExplicit) + @($nonPrimaryLandscape) + @($primaryLandscape))) {
     $size = "$($monitor.Width)x$($monitor.Height)"
     [DeliberatePractice.DesktopWallpaper]::Set($monitor.Id, $images[$size])
 }
 [DeliberatePractice.DesktopWallpaper]::Fit()
+if ($blankMonitors.Count -gt 0 -and $BlankSettleMilliseconds -gt 0) {
+    Start-Sleep -Milliseconds ([Math]::Min($BlankSettleMilliseconds, 1000))
+}
 
 # Read Windows' assignments back; do not report success on a silent failure.
 $currentMonitors = @([DeliberatePractice.DesktopWallpaper]::GetMonitors())

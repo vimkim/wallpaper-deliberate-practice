@@ -81,7 +81,7 @@ try {
 
     foreach ($theme in @('dark', 'light', 'light')) {
         [DeliberatePractice.DesktopWallpaper]::Calls.Clear()
-        & $installer -Theme $theme -Dir $projectDirectory -ImageDirectory $cache | Out-Null
+        & $installer -Theme $theme -Dir $projectDirectory -ImageDirectory $cache -BlankSettleMilliseconds 0 | Out-Null
         $calls = [DeliberatePractice.DesktopWallpaper]::Calls
         Assert ($calls.Count -eq 5) 'Every connected monitor must be set exactly once.'
         Assert ($calls[0] -eq '') 'Active blank-ID monitors must be applied first.'
